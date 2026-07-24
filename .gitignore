@@ -1,0 +1,46 @@
+# Data / captures (never commit multi-GB IQ dumps)
+data/
+*.iq
+*.cs8
+*.bin
+*.dat
+*.raw
+
+# Plots / generated figures
+figures/
+*.png
+!assets/*.png
+*.svg
+!assets/*.svg
+*.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+.python-version
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# gnss-sdr runtime output
+*.mat
+PVT.*
+telemetry_*.dat
+tracking_*.dat
+acquisition_*.dat
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
