@@ -120,21 +120,25 @@ clearly visible amount.
 HACKRF_BIAS=0 HACKRF_DURATION_S=5 ./scripts/capture_l1.sh biasoff_5s
 HACKRF_BIAS=1 HACKRF_DURATION_S=5 ./scripts/capture_l1.sh biason_5s
 
-hackrf-gnss-noise-check \
-  --label "bias off" data/biasoff_5s.iq \
-  --label "bias on"  data/biason_5s.iq
+hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq
 ```
+
+The report labels each row with the filename stem, so descriptive capture
+names (`biasoff_5s`, `biason_5s`) double as the labels here. If you want to
+override them, pass all captures first and then the labels in the same
+order — e.g. `hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq
+--label "bias off" --label "bias on"`.
 
 Sample report:
 
 ```
 label                     samples       RMS   peak   PSD(dB)  bias  LNA  VGA
 ------------------------------------------------------------------------------
-bias off                 2000000      4.12    28     42.15     off   32   30
-bias on                  2000000     11.87    64     50.98     on    32   30
+biasoff_5s               2000000      4.12    28     42.15     off   32   30
+biason_5s                2000000     11.87    64     50.98     on    32   30
 
-deltas vs 'bias off':
-  bias on                ΔRMS = +9.19 dB   ΔPSD = +8.83 dB
+deltas vs 'biasoff_5s':
+  biason_5s              ΔRMS = +9.19 dB   ΔPSD = +8.83 dB
 ```
 
 A **~5–15 dB** rise in RMS / PSD indicates the LNA is powered and the RF
