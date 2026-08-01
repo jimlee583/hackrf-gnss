@@ -1,15 +1,18 @@
 """Phase 2 CLI: compare noise statistics across capture conditions.
 
-Typical use::
+Prefer capturing the bias A/B at LNA 40 / VGA 40 (see
+``scripts/noise_bias_test.sh``) so antenna noise clears the quantization
+floor. Typical use::
 
-    hackrf-gnss-noise-check \\
-        --label "load"          data/load_biasoff.iq \\
-        --label "antenna+bias0" data/ant_biasoff.iq \\
-        --label "antenna+bias1" data/ant_biason.iq
+    hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq \\
+        --label "biasoff" --label "biason"
+
+All capture paths must come before the ``--label`` flags, since ``captures``
+is a greedy positional argument.
 
 Reports RMS, peak, and mean spectral power for each capture. If the active
-antenna and bias are working, ``antenna+bias1`` should show a clear RMS /
-spectrum rise vs ``antenna+bias0``. GPS itself remains below the noise
+antenna and bias are working, ``biason`` should show a clear RMS /
+spectrum rise vs ``biasoff``. GPS itself remains below the noise
 floor and will NOT appear as a spectral peak.
 """
 
@@ -26,7 +29,10 @@ from ..io import read_iq_cs8, read_metadata
 
 
 def _rms(iq: np.ndarray) -> float:
-    return float(np.sqrt(np.mean(iq.real.astype(np.float64) ** 2 + iq.imag.astype(np.float64) ** 2)))
+    # HackRF has a fixed I/Q offset of ~3 LSB that swamps the noise term at
+    # low gain, so measure power about the mean rather than about zero.
+    ac = iq - iq.mean()
+    return float(np.sqrt(np.mean(ac.real.astype(np.float64) ** 2 + ac.imag.astype(np.float64) ** 2)))
 
 
 def _peak(iq: np.ndarray) -> float:
@@ -39,6 +45,8 @@ def _mean_psd_dbfs(iq: np.ndarray, fft_size: int = 8192) -> float:
         return float("nan")
     trimmed = iq[: (iq.size // fft_size) * fft_size]
     frames = trimmed.reshape(-1, fft_size)
+    # Drop each frame's DC term so the offset does not pile into the centre bin.
+    frames = frames - frames.mean(axis=1, keepdims=True)
     window = np.hanning(fft_size).astype(np.float32)
     frames = frames * window
     spec = np.fft.fftshift(np.fft.fft(frames, axis=1), axes=1)

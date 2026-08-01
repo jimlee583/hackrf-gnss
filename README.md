@@ -116,29 +116,52 @@ without bias-tee power. GPS itself is buried below noise, so we look at
 **broadband** RMS and mean PSD — a working LNA raises the noise floor by a
 clearly visible amount.
 
-```sh
-HACKRF_BIAS=0 HACKRF_DURATION_S=5 ./scripts/capture_l1.sh biasoff_5s
-HACKRF_BIAS=1 HACKRF_DURATION_S=5 ./scripts/capture_l1.sh biason_5s
+Use **LNA 40 / VGA 40** for this A/B (higher than the default capture gains)
+so antenna noise clears the HackRF's quantization floor. The helper script
+does both captures and the comparison:
 
-hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq
+```sh
+# 5 s at 1300 MHz (outside the ANN-MB5 SAW)
+./scripts/noise_bias_test.sh
+# same duration at GPS L1
+./scripts/noise_bias_test.sh 5 1575.42
+# longer out-of-band run
+./scripts/noise_bias_test.sh 10 1300
 ```
 
-The report labels each row with the filename stem, so descriptive capture
-names (`biasoff_5s`, `biason_5s`) double as the labels here. If you want to
-override them, pass all captures first and then the labels in the same
-order — e.g. `hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq
---label "bias off" --label "bias on"`.
+Note that zsh does not treat `#` as a comment interactively unless you
+`setopt interactive_comments`, so keep comments on their own line when
+copy-pasting.
+
+A working ANN-MB5 is much noisier **in-band** (1575.42 MHz) than out-of-band
+(1300 MHz) with bias on. Compare the two bias-on ΔRMS values; a flat pair
+means the antenna LNA/filter path is not contributing.
+
+Or run the steps by hand:
+
+```sh
+HACKRF_BIAS=0 HACKRF_LNA_DB=40 HACKRF_VGA_DB=40 HACKRF_DURATION_S=5 \
+  ./scripts/capture_l1.sh biasoff_5s
+HACKRF_BIAS=1 HACKRF_LNA_DB=40 HACKRF_VGA_DB=40 HACKRF_DURATION_S=5 \
+  ./scripts/capture_l1.sh biason_5s
+
+hackrf-gnss-noise-check data/biasoff_5s.iq data/biason_5s.iq \
+  --label biasoff --label biason
+```
+
+All capture paths must precede the `--label` flags — `captures` is a greedy
+positional argument, so interleaving them is an error.
 
 Sample report:
 
 ```
 label                     samples       RMS   peak   PSD(dB)  bias  LNA  VGA
 ------------------------------------------------------------------------------
-biasoff_5s               2000000      4.12    28     42.15     off   32   30
-biason_5s                2000000     11.87    64     50.98     on    32   30
+biasoff                  2000000      4.12    28     42.15     off   40   40
+biason                   2000000     11.87    64     50.98     on    40   40
 
-deltas vs 'biasoff_5s':
-  biason_5s              ΔRMS = +9.19 dB   ΔPSD = +8.83 dB
+deltas vs 'biasoff':
+  biason                 ΔRMS = +9.19 dB   ΔPSD = +8.83 dB
 ```
 
 A **~5–15 dB** rise in RMS / PSD indicates the LNA is powered and the RF
@@ -358,6 +381,7 @@ processing the same golden IQ file, are in
 | Path | Purpose |
 |---|---|
 | [`scripts/capture_l1.sh`](scripts/capture_l1.sh) | HackRF capture with JSON sidecar (Phase 1) |
+| [`scripts/noise_bias_test.sh`](scripts/noise_bias_test.sh) | Bias on/off noise check at LNA/VGA 40 (Phase 2) |
 | [`src/hackrf_gnss/io.py`](src/hackrf_gnss/io.py) | `cs8` IQ reader + `CaptureMetadata` |
 | [`src/hackrf_gnss/ca_codes.py`](src/hackrf_gnss/ca_codes.py) | 32 GPS L1 C/A PRN codes (Phase 3) |
 | [`src/hackrf_gnss/acquisition.py`](src/hackrf_gnss/acquisition.py) | Parallel FFT acquisition (Phase 4) |
